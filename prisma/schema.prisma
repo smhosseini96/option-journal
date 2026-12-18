@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum MarketType {
+  tse
+  ime
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String?
+  passwordHash String
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  trades       Trade[]
+  symbols      CustomSymbol[]
+  feeSettings  FeeSettings?
+}
+
+model Trade {
+  id                   String     @id @default(cuid())
+  userId               String
+  positionId           Int
+  leg                  String
+  month                String
+  entryDate            String
+  strategy             String
+  status               String
+  underlying           String
+  market               MarketType @default(tse)
+  optionSymbol         String
+  contractType         String
+  side                 String
+  strikePrice          Float      @default(0)
+  quantity             Float      @default(0)
+  contractSize         Float      @default(1000)
+  entryUnderlyingPrice Float      @default(0)
+  entryOptionPrice     Float      @default(0)
+  marginBlocked        Float      @default(0)
+  exitDate             String     @default("")
+  exitUnderlyingPrice  Float      @default(0)
+  exitOptionPrice      Float      @default(0)
+  notes                String     @default("")
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, positionId])
+  @@index([userId, month])
+}
+
+model CustomSymbol {
+  id        String     @id @default(cuid())
+  userId    String
+  symbol    String
+  market    MarketType @default(tse)
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, symbol])
+}
+
+model FeeSettings {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  stockBuy  Float    @default(0.003712)
+  stockSell Float    @default(0.0088)
+  imeBuy    Float    @default(0.00125)
+  imeSell   Float    @default(0.00125)
+  optionBuy Float    @default(0.0012)
+  optionSell Float   @default(0.0012)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
