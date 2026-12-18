@@ -10,6 +10,7 @@ import {
   Settings,
   X,
   CheckCircle2,
+  BarChart3,
 } from "lucide-react";
 import {
   BUILTIN_SYMBOLS,
@@ -25,6 +26,7 @@ import {
 import { calculateTrade } from "@/lib/calculations";
 import { JalaliDatePicker } from "./JalaliDatePicker";
 import { AuthForm } from "./AuthForm";
+import PortfolioCharts from "./PortfolioCharts";
 
 interface UserInfo {
   id: string;
@@ -69,7 +71,7 @@ export function DashboardClient() {
   const [customSymbols, setCustomSymbols] = useState<SymbolItem[]>([]);
   const [fees, setFees] = useState<FeeSettingsDTO>(DEFAULT_FEES);
 
-  const [activeTab, setActiveTab] = useState<"journal" | "monthly" | "settings">("journal");
+  const [activeTab, setActiveTab] = useState<"journal" | "monthly" | "charts" | "settings">("journal");
   const [monthFilter, setMonthFilter] = useState<string>("همه");
   const [statusFilter, setStatusFilter] = useState<string>("همه");
 
@@ -132,6 +134,22 @@ export function DashboardClient() {
     [trades, fees]
   );
 
+  // داده‌های هماهنگ‌شده برای کامپوننت نمودارها
+  const chartTrades = useMemo(
+    () =>
+      calculatedTrades.map((t) => ({
+        id: t.id,
+        month: t.month,
+        strategy: t.strategy,
+        status: t.status,
+        side: t.side,
+        netPnl: t.netPnl,
+        netCapitalEngaged: t.netCapitalEngaged,
+        premiumReceived: t.optionCashflow < 0 ? Math.abs(t.optionCashflow) : 0,
+      })),
+    [calculatedTrades]
+  );
+
   const filteredTrades = useMemo(() => {
     return calculatedTrades.filter((t) => {
       if (monthFilter !== "همه" && t.month !== monthFilter) return false;
@@ -177,14 +195,25 @@ export function DashboardClient() {
       const capital = rows.reduce((s, r) => s + r.netCapitalEngaged, 0);
       const feesSum = rows.reduce((s, r) => s + r.feeTotal, 0);
       const pnl = rows.reduce((s, r) => s + r.netPnl, 0);
+      const realizedPnl = rows
+        .filter((r) => r.status === "بسته")
+        .reduce((s, r) => s + r.netPnl, 0);
+      const unrealizedPnl = rows
+        .filter((r) => r.status === "باز")
+        .reduce((s, r) => s + r.netPnl, 0);
+
       return {
         month,
         legsCount: rows.length,
         openCount: openPos.size,
         closedCount: closedPos.size,
         capital,
+        capitalEngaged: capital,
         feesSum,
         pnl,
+        realizedPnl,
+        unrealizedPnl,
+        totalPnl: pnl,
         roi: capital > 0 ? (pnl / capital) * 100 : 0,
       };
     });
@@ -411,7 +440,7 @@ export function DashboardClient() {
       </section>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         <button
           type="button"
           onClick={() => setActiveTab("journal")}
@@ -429,6 +458,16 @@ export function DashboardClient() {
           }`}
         >
           برآیند ماهانه
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("charts")}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium ${
+            activeTab === "charts" ? "bg-blue-600 text-white" : "bg-white text-slate-700 border border-slate-200"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          نمودارها و تحلیل
         </button>
         <button
           type="button"
@@ -576,6 +615,12 @@ export function DashboardClient() {
               ))}
             </tbody>
           </table>
+        </section>
+      )}
+
+      {activeTab === "charts" && (
+        <section className="rounded-2xl bg-slate-950 p-4 sm:p-6">
+          <PortfolioCharts trades={chartTrades} monthlySummary={monthlySummary} />
         </section>
       )}
 
