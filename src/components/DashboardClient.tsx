@@ -620,7 +620,7 @@ export function DashboardClient() {
 
       {activeTab === "charts" && (
         <section className="rounded-2xl bg-slate-950 p-4 sm:p-6">
-          <PortfolioCharts trades={chartTrades} monthlySummary={monthlySummary} />
+  <PortfolioCharts trades={chartTrades} monthlySummary={monthlySummary} />
         </section>
       )}
 
