@@ -63,6 +63,11 @@ function formatRial(n: number): string {
   return new Intl.NumberFormat("fa-IR").format(Math.round(n));
 }
 
+function extractJalaliYear(dateStr?: string): string {
+  const match = dateStr?.trim().match(/^(\d{4})\//);
+  return match ? match[1] : "نامشخص";
+}
+
 export function DashboardClient() {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -72,6 +77,7 @@ export function DashboardClient() {
   const [fees, setFees] = useState<FeeSettingsDTO>(DEFAULT_FEES);
 
   const [activeTab, setActiveTab] = useState<"journal" | "monthly" | "charts" | "settings">("journal");
+  const [yearFilter, setYearFilter] = useState<string>("همه");
   const [monthFilter, setMonthFilter] = useState<string>("همه");
   const [statusFilter, setStatusFilter] = useState<string>("همه");
 
@@ -134,6 +140,11 @@ export function DashboardClient() {
     [trades, fees]
   );
 
+  const availableYears = useMemo(() => {
+    const set = new Set(trades.map((t) => extractJalaliYear(t.entryDate)));
+    return Array.from(set).sort().reverse();
+  }, [trades]);
+
   // داده‌های هماهنگ‌شده برای کامپوننت نمودارها
   const chartTrades = useMemo(
     () =>
@@ -152,11 +163,12 @@ export function DashboardClient() {
 
   const filteredTrades = useMemo(() => {
     return calculatedTrades.filter((t) => {
+      if (yearFilter !== "همه" && extractJalaliYear(t.entryDate) !== yearFilter) return false;
       if (monthFilter !== "همه" && t.month !== monthFilter) return false;
       if (statusFilter !== "همه" && t.status !== statusFilter) return false;
       return true;
     });
-  }, [calculatedTrades, monthFilter, statusFilter]);
+  }, [calculatedTrades, yearFilter, monthFilter, statusFilter]);
 
   const kpi = useMemo(() => {
     const openPos = new Set<number>();
@@ -166,7 +178,7 @@ export function DashboardClient() {
     let totalFees = 0;
     let netPnl = 0;
 
-    for (const t of calculatedTrades) {
+    for (const t of filteredTrades) {
       if (t.status === "باز") openPos.add(t.positionId);
       if (t.status === "بسته") closedPos.add(t.positionId);
       capitalEngaged += t.netCapitalEngaged;
@@ -185,11 +197,16 @@ export function DashboardClient() {
       totalFees,
       netPnl,
     };
-  }, [calculatedTrades]);
+  }, [filteredTrades]);
 
   const monthlySummary = useMemo(() => {
+    const baseTrades =
+      yearFilter === "همه"
+        ? calculatedTrades
+        : calculatedTrades.filter((t) => extractJalaliYear(t.entryDate) === yearFilter);
+
     return PERSIAN_MONTHS.map((month) => {
-      const rows = calculatedTrades.filter((t) => t.month === month);
+      const rows = baseTrades.filter((t) => t.month === month);
       const openPos = new Set(rows.filter((r) => r.status === "باز").map((r) => r.positionId));
       const closedPos = new Set(rows.filter((r) => r.status === "بسته").map((r) => r.positionId));
       const capital = rows.reduce((s, r) => s + r.netCapitalEngaged, 0);
@@ -219,6 +236,37 @@ export function DashboardClient() {
         realizedPnl,
         unrealizedPnl,
         totalPnl: pnl,
+        roi: capital > 0 ? (pnl / capital) * 100 : 0,
+      };
+    });
+  }, [calculatedTrades, yearFilter]);
+
+  const yearlySummary = useMemo(() => {
+    const years = Array.from(
+      new Set(calculatedTrades.map((t) => extractJalaliYear(t.entryDate)))
+    ).sort();
+
+    return years.map((year) => {
+      const rows = calculatedTrades.filter((t) => extractJalaliYear(t.entryDate) === year);
+      const openPos = new Set(rows.filter((r) => r.status === "باز").map((r) => r.positionId));
+      const closedPos = new Set(rows.filter((r) => r.status === "بسته").map((r) => r.positionId));
+      const capital = rows.reduce((s, r) => s + r.netCapitalEngaged, 0);
+      const premiumReceived = rows.reduce(
+        (s, r) => s + (r.optionCashflow < 0 ? Math.abs(r.optionCashflow) : 0),
+        0
+      );
+      const feesSum = rows.reduce((s, r) => s + r.feeTotal, 0);
+      const pnl = rows.reduce((s, r) => s + r.netPnl, 0);
+
+      return {
+        year,
+        legsCount: rows.length,
+        openCount: openPos.size,
+        closedCount: closedPos.size,
+        capital,
+        premiumReceived,
+        feesSum,
+        pnl,
         roi: capital > 0 ? (pnl / capital) * 100 : 0,
       };
     });
@@ -313,6 +361,7 @@ export function DashboardClient() {
     const headers = [
       "شماره موقعیت",
       "پا",
+      "سال",
       "ماه",
       "تاریخ ورود",
       "استراتژی",
@@ -335,6 +384,7 @@ export function DashboardClient() {
         [
           t.positionId,
           t.leg,
+          extractJalaliYear(t.entryDate),
           t.month,
           t.entryDate,
           `"${t.strategy}"`,
@@ -470,7 +520,7 @@ export function DashboardClient() {
             activeTab === "monthly" ? "bg-blue-600 text-white" : "bg-white text-slate-700 border border-slate-200"
           }`}
         >
-          برآیند ماهانه
+          برآیند ماهانه و سالیانه
         </button>
         <button
           type="button"
@@ -497,6 +547,16 @@ export function DashboardClient() {
       {activeTab === "journal" && (
         <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-4">
           <div className="flex flex-wrap gap-3">
+            <select
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="border border-slate-300 rounded-xl px-3 py-1.5 text-sm"
+            >
+              <option value="همه">همه سال‌ها</option>
+              {availableYears.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
             <select
               value={monthFilter}
               onChange={(e) => setMonthFilter(e.target.value)}
@@ -597,44 +657,101 @@ export function DashboardClient() {
       )}
 
       {activeTab === "monthly" && (
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 overflow-x-auto">
-          <table className="w-full text-sm text-right border-collapse">
-            <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                <th className="p-2.5">ماه</th>
-                <th className="p-2.5">تعداد پاها</th>
-                <th className="p-2.5">باز (یکتا)</th>
-                <th className="p-2.5">بسته (یکتا)</th>
-                <th className="p-2.5">سرمایه خالص درگیر</th>
-                <th className="p-2.5">پرمیوم دریافتی</th>
-                <th className="p-2.5">کارمزد کل</th>
-                <th className="p-2.5">برآیند خالص</th>
-                <th className="p-2.5">بازدهی (%)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {monthlySummary.map((m) => (
-                <tr key={m.month} className="border-b border-slate-100">
-                  <td className="p-2.5 font-semibold">{m.month}</td>
-                  <td className="p-2.5">{m.legsCount}</td>
-                  <td className="p-2.5">{m.openCount}</td>
-                  <td className="p-2.5">{m.closedCount}</td>
-                  <td className="p-2.5">{formatRial(m.capital)}</td>
-                  <td className="p-2.5 font-medium text-amber-700">{formatRial(m.premiumReceived)}</td>
-                  <td className="p-2.5 text-slate-600">{formatRial(m.feesSum)}</td>
-                  <td className={`p-2.5 font-bold ${m.pnl >= 0 ? "text-emerald-700" : "text-red-700"}`}>
-                    {formatRial(m.pnl)}
-                  </td>
-                  <td className="p-2.5">{m.roi.toFixed(1)}%</td>
+        <div className="space-y-6">
+          <section className="bg-white border border-slate-200 rounded-2xl p-4 overflow-x-auto space-y-3">
+            <h2 className="font-bold text-slate-900 text-sm">تفکیک سالیانه</h2>
+            <table className="w-full text-sm text-right border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th className="p-2.5">سال</th>
+                  <th className="p-2.5">تعداد پاها</th>
+                  <th className="p-2.5">باز (یکتا)</th>
+                  <th className="p-2.5">بسته (یکتا)</th>
+                  <th className="p-2.5">سرمایه خالص درگیر</th>
+                  <th className="p-2.5">پرمیوم دریافتی</th>
+                  <th className="p-2.5">کارمزد کل</th>
+                  <th className="p-2.5">برآیند خالص</th>
+                  <th className="p-2.5">بازدهی (%)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody>
+                {yearlySummary.map((y) => (
+                  <tr key={y.year} className="border-b border-slate-100">
+                    <td className="p-2.5 font-semibold">{y.year}</td>
+                    <td className="p-2.5">{y.legsCount}</td>
+                    <td className="p-2.5">{y.openCount}</td>
+                    <td className="p-2.5">{y.closedCount}</td>
+                    <td className="p-2.5">{formatRial(y.capital)}</td>
+                    <td className="p-2.5 font-medium text-amber-700">{formatRial(y.premiumReceived)}</td>
+                    <td className="p-2.5 text-slate-600">{formatRial(y.feesSum)}</td>
+                    <td className={`p-2.5 font-bold ${y.pnl >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                      {formatRial(y.pnl)}
+                    </td>
+                    <td className="p-2.5">{y.roi.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section className="bg-white border border-slate-200 rounded-2xl p-4 overflow-x-auto space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-slate-900 text-sm">
+                تفکیک ماهانه {yearFilter !== "همه" ? `(سال ${yearFilter})` : "(همه سال‌ها)"}
+              </h2>
+              <select
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                className="border border-slate-300 rounded-xl px-3 py-1 text-xs"
+              >
+                <option value="همه">همه سال‌ها</option>
+                {availableYears.map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
+            <table className="w-full text-sm text-right border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th className="p-2.5">ماه</th>
+                  <th className="p-2.5">تعداد پاها</th>
+                  <th className="p-2.5">باز (یکتا)</th>
+                  <th className="p-2.5">بسته (یکتا)</th>
+                  <th className="p-2.5">سرمایه خالص درگیر</th>
+                  <th className="p-2.5">پرمیوم دریافتی</th>
+                  <th className="p-2.5">کارمزد کل</th>
+                  <th className="p-2.5">برآیند خالص</th>
+                  <th className="p-2.5">بازدهی (%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthlySummary.map((m) => (
+                  <tr key={m.month} className="border-b border-slate-100">
+                    <td className="p-2.5 font-semibold">{m.month}</td>
+                    <td className="p-2.5">{m.legsCount}</td>
+                    <td className="p-2.5">{m.openCount}</td>
+                    <td className="p-2.5">{m.closedCount}</td>
+                    <td className="p-2.5">{formatRial(m.capital)}</td>
+                    <td className="p-2.5 font-medium text-amber-700">{formatRial(m.premiumReceived)}</td>
+                    <td className="p-2.5 text-slate-600">{formatRial(m.feesSum)}</td>
+                    <td className={`p-2.5 font-bold ${m.pnl >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                      {formatRial(m.pnl)}
+                    </td>
+                    <td className="p-2.5">{m.roi.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
       )}
 
       {activeTab === "charts" && (
-        <PortfolioCharts trades={chartTrades} monthlySummary={monthlySummary} />
+        <PortfolioCharts
+          trades={chartTrades}
+          monthlySummary={monthlySummary}
+          yearlySummary={yearlySummary}
+        />
       )}
 
       {activeTab === "settings" && (
