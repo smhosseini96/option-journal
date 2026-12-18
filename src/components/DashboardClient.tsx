@@ -193,6 +193,10 @@ export function DashboardClient() {
       const openPos = new Set(rows.filter((r) => r.status === "باز").map((r) => r.positionId));
       const closedPos = new Set(rows.filter((r) => r.status === "بسته").map((r) => r.positionId));
       const capital = rows.reduce((s, r) => s + r.netCapitalEngaged, 0);
+      const premiumReceived = rows.reduce(
+        (s, r) => s + (r.optionCashflow < 0 ? Math.abs(r.optionCashflow) : 0),
+        0
+      );
       const feesSum = rows.reduce((s, r) => s + r.feeTotal, 0);
       const pnl = rows.reduce((s, r) => s + r.netPnl, 0);
       const realizedPnl = rows
@@ -209,6 +213,7 @@ export function DashboardClient() {
         closedCount: closedPos.size,
         capital,
         capitalEngaged: capital,
+        premiumReceived,
         feesSum,
         pnl,
         realizedPnl,
@@ -320,6 +325,7 @@ export function DashboardClient() {
       "حجم",
       "ضریب",
       "سرمایه خالص درگیر",
+      "پرمیوم دریافتی",
       "کارمزد",
       "سود/زیان خالص",
     ];
@@ -341,6 +347,7 @@ export function DashboardClient() {
           t.quantity,
           t.contractSize,
           Math.round(t.netCapitalEngaged),
+          Math.round(t.optionCashflow < 0 ? Math.abs(t.optionCashflow) : 0),
           Math.round(t.feeTotal),
           Math.round(t.netPnl),
         ].join(",")
@@ -416,7 +423,7 @@ export function DashboardClient() {
       </header>
 
       {/* KPIs */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
           <div className="text-xs text-slate-500">موقعیت‌های باز / بسته</div>
           <div className="text-xl font-bold mt-1">
@@ -428,8 +435,14 @@ export function DashboardClient() {
           <div className="text-xl font-bold mt-1">{formatRial(kpi.capitalEngaged)}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
+          <div className="text-xs text-slate-500">پرمیوم دریافتی فروش (Short)</div>
+          <div className="text-xl font-bold mt-1 text-amber-700">
+            {formatRial(kpi.shortPremiumReceived)}
+          </div>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4">
           <div className="text-xs text-slate-500">کارمزد کل (ریال)</div>
-          <div className="text-xl font-bold mt-1 text-amber-700">{formatRial(kpi.totalFees)}</div>
+          <div className="text-xl font-bold mt-1 text-slate-700">{formatRial(kpi.totalFees)}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
           <div className="text-xs text-slate-500">برآیند سود / زیان خالص</div>
@@ -593,6 +606,7 @@ export function DashboardClient() {
                 <th className="p-2.5">باز (یکتا)</th>
                 <th className="p-2.5">بسته (یکتا)</th>
                 <th className="p-2.5">سرمایه خالص درگیر</th>
+                <th className="p-2.5">پرمیوم دریافتی</th>
                 <th className="p-2.5">کارمزد کل</th>
                 <th className="p-2.5">برآیند خالص</th>
                 <th className="p-2.5">بازدهی (%)</th>
@@ -606,7 +620,8 @@ export function DashboardClient() {
                   <td className="p-2.5">{m.openCount}</td>
                   <td className="p-2.5">{m.closedCount}</td>
                   <td className="p-2.5">{formatRial(m.capital)}</td>
-                  <td className="p-2.5 text-amber-700">{formatRial(m.feesSum)}</td>
+                  <td className="p-2.5 font-medium text-amber-700">{formatRial(m.premiumReceived)}</td>
+                  <td className="p-2.5 text-slate-600">{formatRial(m.feesSum)}</td>
                   <td className={`p-2.5 font-bold ${m.pnl >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                     {formatRial(m.pnl)}
                   </td>
@@ -619,9 +634,7 @@ export function DashboardClient() {
       )}
 
       {activeTab === "charts" && (
-        <section className="rounded-2xl bg-slate-950 p-4 sm:p-6">
-  <PortfolioCharts trades={chartTrades} monthlySummary={monthlySummary} />
-        </section>
+        <PortfolioCharts trades={chartTrades} monthlySummary={monthlySummary} />
       )}
 
       {activeTab === "settings" && (
