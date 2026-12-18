@@ -21,9 +21,18 @@ interface MonthlySummaryItem {
   capitalEngaged: number;
 }
 
+interface YearlySummaryItem {
+  year: string;
+  legsCount: number;
+  capital: number;
+  premiumReceived: number;
+  pnl: number;
+}
+
 interface PortfolioChartsProps {
   trades: CalculatedTrade[];
   monthlySummary: MonthlySummaryItem[];
+  yearlySummary?: YearlySummaryItem[];
 }
 
 const MONTH_ORDER = [
@@ -53,6 +62,7 @@ function formatCompact(val: number): string {
 export default function PortfolioCharts({
   trades,
   monthlySummary,
+  yearlySummary = [],
 }: PortfolioChartsProps) {
   const orderedMonths = useMemo(() => {
     const map = new Map<string, MonthlySummaryItem>();
@@ -167,7 +177,6 @@ export default function PortfolioCharts({
             role="img"
             aria-label="نمودار برآیند ماهانه سود و زیان"
           >
-            {/* خطوط راهنمای افقی */}
             {[0.25, 0.5, 0.75, 1].map((ratio) => {
               const y = baselineY - chartHeight * ratio;
               return (
@@ -184,7 +193,6 @@ export default function PortfolioCharts({
               );
             })}
 
-            {/* خط مبنا */}
             <line
               x1={padX}
               x2={svgW - padX}
@@ -205,7 +213,6 @@ export default function PortfolioCharts({
 
               return (
                 <g key={m.month}>
-                  {/* پس‌زمینه کپسولی ستون */}
                   <rect
                     x={x}
                     y={chartTop}
@@ -217,7 +224,6 @@ export default function PortfolioCharts({
                     strokeWidth="1"
                   />
 
-                  {/* ستون مقدار */}
                   {hasVal ? (
                     <rect
                       x={x}
@@ -239,7 +245,6 @@ export default function PortfolioCharts({
                     />
                   )}
 
-                  {/* مقدار بالای ستون */}
                   <text
                     x={cx}
                     y={topLabelY}
@@ -251,7 +256,6 @@ export default function PortfolioCharts({
                     {formatCompact(m.totalPnl)}
                   </text>
 
-                  {/* نام ماه زیر ستون */}
                   <text
                     x={cx}
                     y={svgH - 12}
@@ -271,7 +275,6 @@ export default function PortfolioCharts({
 
       {/* ردیف پایین: مقایسه سرمایه درگیر و استراتژی‌ها */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* سرمایه خالص درگیر در برابر پرمیوم فروش */}
         <div className="rounded-2xl border border-slate-800 bg-[#091224] p-5 space-y-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-100">
@@ -314,7 +317,6 @@ export default function PortfolioCharts({
           </div>
         </div>
 
-        {/* عملکرد به تفکیک استراتژی */}
         <div className="rounded-2xl border border-slate-800 bg-[#091224] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-100">عملکرد به تفکیک استراتژی</h3>
@@ -359,6 +361,39 @@ export default function PortfolioCharts({
           )}
         </div>
       </div>
+
+      {/* تفکیک سالیانه */}
+      {yearlySummary.length > 0 && (
+        <div className="rounded-2xl border border-slate-800 bg-[#091224] p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-100">برآیند سالیانه</h3>
+            <span className="text-xs text-slate-400">بر اساس سال تاریخ ورود</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {yearlySummary.map((y) => (
+              <div
+                key={y.year}
+                className="rounded-xl border border-slate-800 bg-[#0f1b33] px-4 py-3 space-y-1"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-100">سال {y.year}</span>
+                  <span className="text-slate-400">{y.legsCount} پا</span>
+                </div>
+                <div
+                  className={`text-base font-extrabold tabular-nums ${
+                    y.pnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                >
+                  {formatCompact(y.pnl)} ریال
+                </div>
+                <div className="text-[11px] text-amber-400/90 tabular-nums">
+                  پرمیوم: {formatCompact(y.premiumReceived)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
