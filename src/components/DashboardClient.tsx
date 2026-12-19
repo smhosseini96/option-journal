@@ -631,7 +631,7 @@ export function DashboardClient() {
                           <div className="leading-tight">
                             <span
                               className={`font-semibold ${
-                                isShort ? "text-amber-700" : "text-sky-700"
+                                isShort ? "text-emerald-700" : "text-red-700"
                               }`}
                             >
                               {formatRial(premiumAmount)}
