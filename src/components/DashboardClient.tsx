@@ -68,6 +68,32 @@ function extractJalaliYear(dateStr?: string): string {
   return match ? match[1] : "نامشخص";
 }
 
+function countPositionsByStatus<T extends { positionId: number; status: string }>(rows: T[]) {
+  const legsByPosition = new Map<number, string[]>();
+  for (const row of rows) {
+    const list = legsByPosition.get(row.positionId) ?? [];
+    list.push(row.status);
+    legsByPosition.set(row.positionId, list);
+  }
+
+  let openCount = 0;
+  let closedCount = 0;
+
+  for (const statuses of legsByPosition.values()) {
+    if (statuses.some((s) => s === "باز")) {
+      openCount += 1;
+    } else if (statuses.length > 0 && statuses.every((s) => s === "بسته")) {
+      closedCount += 1;
+    }
+  }
+
+  return {
+    totalPositions: legsByPosition.size,
+    openCount,
+    closedCount,
+  };
+}
+
 export function DashboardClient() {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -171,33 +197,49 @@ export function DashboardClient() {
   }, [calculatedTrades, yearFilter, monthFilter, statusFilter]);
 
   const kpi = useMemo(() => {
-    const openPos = new Set<number>();
-    const closedPos = new Set<number>();
+    // برای اینکه وضعیت واقعی هر موقعیت چندپایی دقیق باشد، پاهای همان positionId را از کل معاملات محاسبه‌شده می‌خوانیم
+    const positionStatusMap = new Map<number, string[]>();
+    for (const t of calculatedTrades) {
+      const list = positionStatusMap.get(t.positionId) ?? [];
+      list.push(t.status);
+      positionStatusMap.set(t.positionId, list);
+    }
+
+    const filteredPositionIds = new Set(filteredTrades.map((t) => t.positionId));
+    let openCount = 0;
+    let closedCount = 0;
+
+    for (const posId of filteredPositionIds) {
+      const statuses = positionStatusMap.get(posId) ?? [];
+      if (statuses.some((s) => s === "باز")) {
+        openCount += 1;
+      } else if (statuses.length > 0 && statuses.every((s) => s === "بسته")) {
+        closedCount += 1;
+      }
+    }
+
     let capitalEngaged = 0;
     let shortPremiumReceived = 0;
     let totalFees = 0;
     let netPnl = 0;
 
     for (const t of filteredTrades) {
-      if (t.status === "باز") openPos.add(t.positionId);
-      if (t.status === "بسته") closedPos.add(t.positionId);
       capitalEngaged += t.netCapitalEngaged;
       if (t.optionCashflow < 0) shortPremiumReceived += Math.abs(t.optionCashflow);
       totalFees += t.feeTotal;
       netPnl += t.netPnl;
     }
 
-    const allPos = new Set([...openPos, ...closedPos]);
     return {
-      totalPositions: allPos.size,
-      openCount: openPos.size,
-      closedCount: closedPos.size,
+      totalPositions: filteredPositionIds.size,
+      openCount,
+      closedCount,
       capitalEngaged,
       shortPremiumReceived,
       totalFees,
       netPnl,
     };
-  }, [filteredTrades]);
+  }, [calculatedTrades, filteredTrades]);
 
   const monthlySummary = useMemo(() => {
     const baseTrades =
@@ -207,8 +249,7 @@ export function DashboardClient() {
 
     return PERSIAN_MONTHS.map((month) => {
       const rows = baseTrades.filter((t) => t.month === month);
-      const openPos = new Set(rows.filter((r) => r.status === "باز").map((r) => r.positionId));
-      const closedPos = new Set(rows.filter((r) => r.status === "بسته").map((r) => r.positionId));
+      const { openCount, closedCount } = countPositionsByStatus(rows);
       const capital = rows.reduce((s, r) => s + r.netCapitalEngaged, 0);
       const premiumReceived = rows.reduce(
         (s, r) => s + (r.optionCashflow < 0 ? Math.abs(r.optionCashflow) : 0),
@@ -226,8 +267,8 @@ export function DashboardClient() {
       return {
         month,
         legsCount: rows.length,
-        openCount: openPos.size,
-        closedCount: closedPos.size,
+        openCount,
+        closedCount,
         capital,
         capitalEngaged: capital,
         premiumReceived,
@@ -248,8 +289,7 @@ export function DashboardClient() {
 
     return years.map((year) => {
       const rows = calculatedTrades.filter((t) => extractJalaliYear(t.entryDate) === year);
-      const openPos = new Set(rows.filter((r) => r.status === "باز").map((r) => r.positionId));
-      const closedPos = new Set(rows.filter((r) => r.status === "بسته").map((r) => r.positionId));
+      const { openCount, closedCount } = countPositionsByStatus(rows);
       const capital = rows.reduce((s, r) => s + r.netCapitalEngaged, 0);
       const premiumReceived = rows.reduce(
         (s, r) => s + (r.optionCashflow < 0 ? Math.abs(r.optionCashflow) : 0),
@@ -261,8 +301,8 @@ export function DashboardClient() {
       return {
         year,
         legsCount: rows.length,
-        openCount: openPos.size,
-        closedCount: closedPos.size,
+        openCount,
+        closedCount,
         capital,
         premiumReceived,
         feesSum,
