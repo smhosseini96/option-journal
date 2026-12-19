@@ -486,7 +486,7 @@ export function DashboardClient() {
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
           <div className="text-xs text-slate-500">پرمیوم دریافتی فروش (Short)</div>
-          <div className="text-xl font-bold mt-1 text-amber-700">
+          <div className="text-xl font-bold mt-1 text-emerald-700">
             {formatRial(kpi.shortPremiumReceived)}
           </div>
         </div>
@@ -707,7 +707,7 @@ export function DashboardClient() {
                     <td className="p-2.5">{y.openCount}</td>
                     <td className="p-2.5">{y.closedCount}</td>
                     <td className="p-2.5">{formatRial(y.capital)}</td>
-                    <td className="p-2.5 font-medium text-amber-700">{formatRial(y.premiumReceived)}</td>
+                    <td className="p-2.5 font-medium text-emerald-700">{formatRial(y.premiumReceived)}</td>
                     <td className="p-2.5 text-slate-600">{formatRial(y.feesSum)}</td>
                     <td className={`p-2.5 font-bold ${y.pnl >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                       {formatRial(y.pnl)}
@@ -757,7 +757,7 @@ export function DashboardClient() {
                     <td className="p-2.5">{m.openCount}</td>
                     <td className="p-2.5">{m.closedCount}</td>
                     <td className="p-2.5">{formatRial(m.capital)}</td>
-                    <td className="p-2.5 font-medium text-amber-700">{formatRial(m.premiumReceived)}</td>
+                    <td className="p-2.5 font-medium text-emerald-700">{formatRial(m.premiumReceived)}</td>
                     <td className="p-2.5 text-slate-600">{formatRial(m.feesSum)}</td>
                     <td className={`p-2.5 font-bold ${m.pnl >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                       {formatRial(m.pnl)}
