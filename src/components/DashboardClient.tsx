@@ -589,67 +589,92 @@ export function DashboardClient() {
                   <th className="p-2.5">جهت و حجم</th>
                   <th className="p-2.5">وضعیت</th>
                   <th className="p-2.5">سرمایه خالص</th>
+                  <th className="p-2.5">پرمیوم</th>
                   <th className="p-2.5">کارمزد</th>
                   <th className="p-2.5">سود/زیان خالص</th>
                   <th className="p-2.5">عملیات</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredTrades.map((t) => (
-                  <tr key={t.id} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="p-2.5 font-semibold">#{t.positionId} • {t.leg}</td>
-                    <td className="p-2.5 whitespace-nowrap">{t.entryDate}</td>
-                    <td className="p-2.5">{t.strategy}</td>
-                    <td className="p-2.5">
-                      <span className="font-medium">{t.underlying}</span>
-                      <span className="text-[11px] mx-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                        {t.market === "ime" ? "بورس کالا" : "بورس"}
-                      </span>
-                      <div className="text-xs text-slate-500">{t.optionSymbol}</div>
-                    </td>
-                    <td className="p-2.5 whitespace-nowrap">
-                      {t.side.includes("Short") ? "فروش" : "خرید"} × {formatRial(t.quantity)}
-                    </td>
-                    <td className="p-2.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                          t.status === "بسته" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                {filteredTrades.map((t) => {
+                  const isOption = t.contractType !== "دارایی پایه";
+                  const isShort = t.side.includes("Short");
+                  const premiumAmount = isOption ? Math.abs(t.optionCashflow) : 0;
+
+                  return (
+                    <tr key={t.id} className="border-b border-slate-100 hover:bg-slate-50">
+                      <td className="p-2.5 font-semibold">#{t.positionId} • {t.leg}</td>
+                      <td className="p-2.5 whitespace-nowrap">{t.entryDate}</td>
+                      <td className="p-2.5">{t.strategy}</td>
+                      <td className="p-2.5">
+                        <span className="font-medium">{t.underlying}</span>
+                        <span className="text-[11px] mx-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                          {t.market === "ime" ? "بورس کالا" : "بورس"}
+                        </span>
+                        <div className="text-xs text-slate-500">{t.optionSymbol}</div>
+                      </td>
+                      <td className="p-2.5 whitespace-nowrap">
+                        {isShort ? "فروش" : "خرید"} × {formatRial(t.quantity)}
+                      </td>
+                      <td className="p-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                            t.status === "بسته" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {t.status}
+                        </span>
+                      </td>
+                      <td className="p-2.5 whitespace-nowrap">{formatRial(t.netCapitalEngaged)}</td>
+                      <td className="p-2.5 whitespace-nowrap">
+                        {isOption ? (
+                          <div className="leading-tight">
+                            <span
+                              className={`font-semibold ${
+                                isShort ? "text-amber-700" : "text-sky-700"
+                              }`}
+                            >
+                              {formatRial(premiumAmount)}
+                            </span>
+                            <div className="text-[10px] text-slate-400">
+                              {isShort ? "دریافتی" : "پرداختی"}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="p-2.5 whitespace-nowrap text-amber-700">{formatRial(t.feeTotal)}</td>
+                      <td
+                        className={`p-2.5 whitespace-nowrap font-bold ${
+                          t.netPnl > 0 ? "text-emerald-700" : t.netPnl < 0 ? "text-red-700" : "text-slate-500"
                         }`}
                       >
-                        {t.status}
-                      </span>
-                    </td>
-                    <td className="p-2.5 whitespace-nowrap">{formatRial(t.netCapitalEngaged)}</td>
-                    <td className="p-2.5 whitespace-nowrap text-amber-700">{formatRial(t.feeTotal)}</td>
-                    <td
-                      className={`p-2.5 whitespace-nowrap font-bold ${
-                        t.netPnl > 0 ? "text-emerald-700" : t.netPnl < 0 ? "text-red-700" : "text-slate-500"
-                      }`}
-                    >
-                      {formatRial(t.netPnl)}
-                    </td>
-                    <td className="p-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(t)}
-                          className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-600"
-                          title="ویرایش"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTrade(t.id)}
-                          className="p-1.5 rounded-lg hover:bg-red-50 text-red-600"
-                          title="حذف"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        {formatRial(t.netPnl)}
+                      </td>
+                      <td className="p-2.5 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(t)}
+                            className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-600"
+                            title="ویرایش"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTrade(t.id)}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-red-600"
+                            title="حذف"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
